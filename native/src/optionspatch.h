@@ -14,6 +14,12 @@ std::vector<std::pair<std::wstring, std::wstring>> PatchOptionsMenus(const std::
                                                                      const std::wstring& cacheDir,
                                                                      bool thirdParty, bool shots);
 
+// Strategic view fix for Windows: patches the in-game UI files that position world anchors
+// (base game and both expansions) the same way, to go through UIScaleAnchors.lua. Appends to
+// files.
+void PatchStrategicView(const std::wstring& gameDir, const std::wstring& cacheDir,
+                        std::vector<std::pair<std::wstring, std::wstring>>& files);
+
 // Text patchers (pure; also used by test/optpatch_test.cpp).
 // XML: inserts the (hidden) UIScaleBlock after the PinchSpeedSlider element and names its
 // parent if it has no ID. parentId receives the parent's ID.
@@ -23,4 +29,9 @@ bool PatchOptionsXml(const std::string& src, std::string& out, std::string& pare
 // UIScaleOnShowHide, and appends include("UIScaleOptions"). Line numbers are preserved.
 bool PatchOptionsLua(const std::string& src, const std::string& parentId, std::string& out,
                      int& hooks, std::string& why);
+// Lua: X:SetWorldPosition(...) -> UIScaleSetWorldPosition(X, ...), same for ...Val and
+// SetHexPosition. Returns the number of calls (0: nothing to patch). Line numbers are kept.
+int PatchAnchorLua(const std::string& src, std::string& out);
+// XML: adds the camera reference anchors to CityBannerManager.
+bool PatchAnchorRefs(const std::string& src, std::string& out);
 }  // namespace uis

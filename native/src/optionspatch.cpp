@@ -301,6 +301,47 @@ bool UndeferFrontEndOptions(const std::string& s, std::string& out) {
   return true;
 }
 
+int PatchAnchorLua(const std::string& s, std::string& out) {
+  if (s.find("UIScaleAnchors") != std::string::npos) return 0;
+  size_t bom = s.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;
+  out = s.substr(0, bom) + "include(\"UIScaleAnchors\"); ";  // no line break: keeps line numbers
+  size_t i = bom, p;
+  int count = 0;
+  while ((p = s.find(":Set", i)) != std::string::npos) {
+    size_t fn = p + 1, e = fn, b = p;
+    while (e < s.size() && IsIdent(s[e])) ++e;
+    std::string name = s.substr(fn, e - fn);
+    while (e < s.size() && IsWs(s[e])) ++e;
+    while (b > i && (IsIdent(s[b - 1]) || s[b - 1] == '.')) --b;
+    bool match = b < p && e < s.size() && s[e] == '(' &&
+                 (name == "SetWorldPosition" || name == "SetWorldPositionVal" || name == "SetHexPosition");
+    if (!match) {
+      out.append(s, i, fn - i);
+      i = fn;
+      continue;
+    }
+    out.append(s, i, b - i);
+    out += "UIScale" + name + "(" + s.substr(b, p - b) + ",";
+    i = e + 1;
+    ++count;
+  }
+  out.append(s, i, std::string::npos);
+  return count;
+}
+
+bool PatchAnchorRefs(const std::string& s, std::string& out) {
+  size_t open = s.find("<Context>"), close = s.rfind("</Context>");
+  if (open == std::string::npos || close == std::string::npos ||
+      s.find("UIScaleRef") != std::string::npos)
+    return false;
+  std::string eol = Eol(s);
+  out = s;
+  out.insert(close, "\t<Instance Name=\"UIScaleRef\"><WorldAnchor ID=\"Anchor\">"
+                    "<Container Anchor=\"C,C\" Size=\"1,1\" /></WorldAnchor></Instance>" + eol);
+  out.insert(open + strlen("<Context>"), eol + "\t<Container ID=\"UIScaleRefs\" />");
+  return true;
+}
+
 #ifdef _WIN32
 namespace {
 bool ReadAll(const std::wstring& path, std::string& data) {
@@ -354,6 +395,49 @@ void FindMenus(const std::wstring& dir, const std::wstring& rel, std::vector<Fou
   for (auto& d : subdirs) FindMenus(dir + L"\\" + d, rel + L"\\" + d, out);
 }
 }  // namespace
+
+static void FindLua(const std::wstring& dir, const std::wstring& rel,
+                    std::vector<std::wstring>& out) {
+  WIN32_FIND_DATAW fd;
+  HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+  if (h == INVALID_HANDLE_VALUE) return;
+  do {
+    std::wstring name = fd.cFileName;
+    if (name == L"." || name == L"..") continue;
+    if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+      FindLua(dir + L"\\" + name, rel + L"\\" + name, out);
+    else if (name.size() > 4 && _wcsicmp(name.c_str() + name.size() - 4, L".lua") == 0)
+      out.push_back(rel + L"\\" + name);
+  } while (FindNextFileW(h, &fd));
+  FindClose(h);
+}
+
+void PatchStrategicView(const std::wstring& gameDir, const std::wstring& cacheDir,
+                        std::vector<std::pair<std::wstring, std::wstring>>& files) {
+  DWORD t0 = GetTickCount();
+  size_t before = files.size();
+  int calls = 0;
+  std::vector<std::wstring> luas;
+  std::string s, out;
+  auto add = [&](const std::wstring& rel) {
+    std::wstring dst = cacheDir + L"\\" + rel;
+    if (WriteIfChanged(dst, out)) files.push_back({rel, dst});
+    else Log("strategic view: cannot write %ls (error %lu)", dst.c_str(), GetLastError());
+  };
+  for (const wchar_t* dir : {L"Assets\\UI\\InGame", L"Assets\\DLC\\Expansion\\UI\\InGame",
+                             L"Assets\\DLC\\Expansion2\\UI\\InGame"}) {
+    FindLua(gameDir + L"\\" + dir, dir, luas);
+    std::wstring xml = std::wstring(dir) + L"\\CityBannerManager.xml";
+    if (ReadAll(gameDir + L"\\" + xml, s) && PatchAnchorRefs(s, out)) add(xml);
+  }
+  for (auto& rel : luas) {
+    int n = ReadAll(gameDir + L"\\" + rel, s) ? PatchAnchorLua(s, out) : 0;
+    if (n) add(rel);
+    calls += n;
+  }
+  Log("strategic view: %d anchor calls in %u files patched (%lu ms)", calls,
+      (unsigned)(files.size() - before), GetTickCount() - t0);
+}
 
 void FindMainMenus(const std::wstring& dir, const std::wstring& rel,
                    std::vector<std::wstring>& out) {
