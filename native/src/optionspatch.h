@@ -30,7 +30,8 @@ bool PatchOptionsXml(const std::string& src, std::string& out, std::string& pare
 bool PatchOptionsLua(const std::string& src, const std::string& parentId, std::string& out,
                      int& hooks, std::string& why);
 // Lua: X:SetWorldPosition(...) -> UIScaleSetWorldPosition(X, ...), same for ...Val and
-// SetHexPosition. Returns the number of calls (0: nothing to patch). Line numbers are kept.
+// SetHexPosition; X:ReleaseChild(...) likewise, so that destroyed anchors are forgotten.
+// Returns the number of positioning calls (0: nothing to patch). Line numbers are kept.
 int PatchAnchorLua(const std::string& src, std::string& out);
 // XML: adds the camera reference anchors to CityBannerManager.
 bool PatchAnchorRefs(const std::string& src, std::string& out);

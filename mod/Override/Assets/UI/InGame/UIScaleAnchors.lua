@@ -63,6 +63,13 @@ function UIScaleSetHexPosition(anchor, gridX, gridY)
 	Track(anchor, v.x, v.y, v.z, gridX, gridY);
 end
 
+-- ReleaseChild destroys the anchor at once, but the weak table keeps its key until the next
+-- garbage collection: moving it in between would crash the game.
+function UIScaleReleaseChild(parent, child)
+	if child ~= nil then g_anchors[child] = nil; end
+	parent:ReleaseChild(child);
+end
+
 LuaEvents.UIScaleCamera.Add(function(cam)
 	if cam == nil and g_cam == nil then return; end
 	g_cam = cam;

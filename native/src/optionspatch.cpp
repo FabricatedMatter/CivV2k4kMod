@@ -307,14 +307,14 @@ int PatchAnchorLua(const std::string& s, std::string& out) {
   out = s.substr(0, bom) + "include(\"UIScaleAnchors\"); ";  // no line break: keeps line numbers
   size_t i = bom, p;
   int count = 0;
-  while ((p = s.find(":Set", i)) != std::string::npos) {
+  while ((p = s.find(':', i)) != std::string::npos) {
     size_t fn = p + 1, e = fn, b = p;
     while (e < s.size() && IsIdent(s[e])) ++e;
     std::string name = s.substr(fn, e - fn);
     while (e < s.size() && IsWs(s[e])) ++e;
     while (b > i && (IsIdent(s[b - 1]) || s[b - 1] == '.')) --b;
-    bool match = b < p && e < s.size() && s[e] == '(' &&
-                 (name == "SetWorldPosition" || name == "SetWorldPositionVal" || name == "SetHexPosition");
+    bool place = name == "SetWorldPosition" || name == "SetWorldPositionVal" || name == "SetHexPosition";
+    bool match = b < p && e < s.size() && s[e] == '(' && (place || name == "ReleaseChild");
     if (!match) {
       out.append(s, i, fn - i);
       i = fn;
@@ -323,7 +323,7 @@ int PatchAnchorLua(const std::string& s, std::string& out) {
     out.append(s, i, b - i);
     out += "UIScale" + name + "(" + s.substr(b, p - b) + ",";
     i = e + 1;
-    ++count;
+    count += place;
   }
   out.append(s, i, std::string::npos);
   return count;
