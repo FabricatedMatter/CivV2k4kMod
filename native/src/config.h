@@ -10,8 +10,8 @@ struct Config {
   float maxScale = 4.0f;
   bool crispFonts = true;
   bool aiArt = true;  // AI-upscaled UI textures (tools/uiart.py)
-  // Align world anchors in strategic view (costs some FPS in that view only). Default on
-  // under Wine / Proton only: on Windows the game's DRM crashes on the debug register.
+  // Align world anchors in strategic view: hardware breakpoint under Wine / Proton, Lua on
+  // Windows (the game's DRM crashes on the debug register there).
   bool strategicViewFix = true;
   bool logMouse = false;
   bool dumpTextures = false;  // UI art diagnostics (1: also dump uploads to UIScale/dump)

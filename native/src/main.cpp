@@ -75,15 +75,18 @@ static void Init() {
     // in vanilla mode, where the screenshot driver is started from the options menu
     auto menus = PatchOptionsMenus(gameDir, g_userDir + L"\\UIScale\\cache", g_cfg.patchOptionsMenu,
                                !g_cfg.shots.empty());
+    if (g_cfg.strategicViewFix && !UnderWine())
+      PatchStrategicView(gameDir, g_userDir + L"\\UIScale\\cache", menus);
     // Vanilla (screenshot "before" runs): only the options menu + shot driver, not the
     // smoothed culture borders
     InstallFileRedirect(gameDir, roots, g_cfg.vanilla ? L"Assets\\UI\\" : L"", menus);
     if (g_cfg.vanilla) Log("Vanilla=1: rendering like the unmodded game (screenshot mode)");
   }
   if (core) InstallD3DHooks();
-  if (core && g_cfg.strategicViewFix) InstallStrategicFix(GetCurrentThreadId());  // DllMain runs on the main thread
-  else if (core) Log("strategic view anchor fix off (StrategicViewFix=1 enables it; on Windows the "
-                     "game's DRM rejects its debug register)");
+  // Wine / Proton: hardware breakpoint (hwbp.cpp). On Windows the game's DRM rejects debug
+  // registers, so there the banners are corrected from Lua (PatchStrategicView above).
+  if (core && g_cfg.strategicViewFix && UnderWine())
+    InstallStrategicFix(GetCurrentThreadId());  // DllMain runs on the main thread
 }
 
 // The same DLL may sit in the game folder under two names (version.dll from an older or a
